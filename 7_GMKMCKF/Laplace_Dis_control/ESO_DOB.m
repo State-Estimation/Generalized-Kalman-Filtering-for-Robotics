@@ -1,0 +1,114 @@
+function ESO_DOB()
+
+clear all
+% 
+%  This system dynamic is as follows
+%  x=[d; \dot{\theta};\theta]
+%  x_{k+1}=Phi x_{k} + F u_{k} +Gw_{k}
+%  y_{k}= H x_{k}
+ 
+m=0.1; k=0.1; b=1; T=0.01;
+Phi=[1,0,0; T/m, 1- b/m*T, -k/m*T; 0, T, 1];
+F=[0;T/m;0];
+H=[0,0,1];
+
+
+len=1000;
+t=0:T:(len-1)*T;
+theta=15*sin(2*pi*0.2*t);
+theta_d=15*2*pi*0.2*cos(2*pi*0.2*t);
+theta_dd=-15*2*pi*0.2*2*pi*0.2*sin(2*pi*0.2*t);
+theta=theta';theta_d=theta_d';theta_dd=theta_dd';
+
+for n=1:50
+    % initial state
+    X=[0;0;0];
+    X_last=[0;0;0];
+    S=zeros(len,3);U=zeros(len,5);X_R=zeros(len,3);Y=zeros(len,1);
+    % disturbance
+    d=zeros(len,1);
+    d(400:600)=50;
+    
+    % real system
+    X_r=[0;0;0];
+    X_rlast=[0;0;0];
+    u=0;
+    
+    tic
+for i=1:len
+    
+    %% real system 
+    X_rlast=X_r;
+    X_last=X;
+    %% generate state
+    [X_r,y]=systemDynamic(m,k,b,T,X_rlast,u,d(i));
+    
+    % prediction 
+    X_=Phi*X+F*u;
+    % update
+    K=[10;4.6259;0.6452];
+    X=X_+K*(y-H*X_);
+    S(i,:)=X';
+    
+    
+    %% control
+    u1=m*theta_dd(i)+b*theta_d(i)+k*theta(i);
+    u2=-X(1);
+    kp=50;kd=5;
+    u3=kp*(theta(i)-X(3));
+    u4=kd*(theta_d(i)-X(2));
+    u=u1+u2+u3+u4;
+    
+    %% data
+     S(i,:)=X';
+     U(i,:)=[u1,u2,u3,u4,u];
+     X_R(i,:)=X_r;
+     Y(i)=y;  
+     
+end
+    toc
+    error.d(:,n)=S(:,1)-X_R(:,1);
+    error.v(:,n)=S(:,2)-X_R(:,2);
+    error.p(:,n)=S(:,3)-X_R(:,3);
+    error.p_d(:,n)=theta;
+    error.p_a(:,n)=X_R(:,3);
+    error.p_err(:,n)=theta-X_R(:,3);
+    error.u=U(:,5);
+end
+
+
+error.d1=reshape(error.d,[len*n,1]);
+error.v1=reshape(error.v,[len*n,1]);
+error.p1=reshape(error.p,[len*n,1]);
+error.p_err=reshape(error.p_err,[len*n,1]);
+error.drms=rms(error.d1);
+error.vrms=rms(error.v1);
+error.prms=rms(error.p1);
+error.p_err_rms=rms(error.p_err);
+
+
+figure
+subplot(2,1,1)
+plot(t,theta,t,S(:,3))
+subplot(2,1,2)
+plot(t,theta_d,t,S(:,2))
+
+save ESO_error.mat error
+
+
+figure
+subplot(3,1,1)
+plot(t,S(:,1),t,X_R(:,1))
+hold on
+plot(t,S(:,1)-X_R(:,1))
+subplot(3,1,2)
+plot(t,S(:,2),t,X_R(:,2))
+hold on
+plot(t,S(:,2)-X_R(:,2))
+subplot(3,1,3)
+plot(t,S(:,3),t,X_R(:,3))
+hold on
+plot(t,S(:,3)-X_R(:,3))
+
+
+end

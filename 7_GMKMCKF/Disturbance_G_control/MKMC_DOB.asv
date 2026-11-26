@@ -1,0 +1,49 @@
+function MKMC_DOB()
+
+% 
+%  This system dynamic is as follows
+%  x=[d; \dot{\theta};\theta]
+%  x_{k+1}=Phi x_{k} + F u_{k} +Gw_{k}
+%  y_{k}= H x_{k}
+ 
+m=1; k=1; b=1; T=0.01;
+Phi=[1,0,0; T/m, 1- b/m*T, -k/m*T; 0, T, 1];
+F=[0;T/m;0];
+H=[0,0,1];
+
+% G=[1;T/m;T^2/m];
+
+[X_r,u,y,t]=dataGenerator(m,k,b,T);
+
+len=length(t);
+
+% initial state
+X_=[0;0;0];
+Q=[1,0,0;0,0.25,0;0,0,0.01];
+R=1;
+P=2*Q;
+
+for i=1:len
+    %%
+    % prediction 
+    X_=Phi*X+F*u(i);
+    % prediction covariance
+    P_=Phi*P*Phi'+Q;
+    %%
+    K=P_*H'/(H*P_*H'+R);
+    P=(eye(3)-K*H)*P_;
+    X=X_+K*(y(i)-H*X_);
+    
+    S(i,:)=X';
+end
+
+figure
+subplot(3,1,1)
+plot(t,S(:,1),t,X_r(:,1))
+subplot(3,1,2)
+plot(t,S(:,2),t,X_r(:,2))
+subplot(3,1,3)
+plot(t,S(:,3),t,X_r(:,3))
+
+
+end
